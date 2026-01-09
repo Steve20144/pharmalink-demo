@@ -1,0 +1,200 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model doctor {
+  AMKA         String           @id @db.VarChar(15)
+  name         String           @db.VarChar(150)
+  specialty    doctor_specialty
+  phone_number String?          @unique(map: "uq_doctor_phone") @db.Char(13)
+  email        String?          @unique(map: "uq_doctor_email") @db.VarChar(50)
+  prescription prescription[]
+}
+
+model drug {
+  drug_id                                         Int                        @id
+  name                                            String                     @db.VarChar(150)
+  type                                            drug_type
+  administr                                       String?                    @db.VarChar(50)
+  dosage                                          String                     @db.VarChar(50)
+  size                                            String                     @db.VarChar(50)
+  barcode                                         String                     @unique(map: "uq_drug_barcode") @db.VarChar(50)
+  druginteraction_druginteraction_drug_id_1Todrug druginteraction[]          @relation("druginteraction_drug_id_1Todrug")
+  druginteraction_druginteraction_drug_id_2Todrug druginteraction[]          @relation("druginteraction_drug_id_2Todrug")
+  ordercontainsdrug                               ordercontainsdrug[]
+  prescriptioncontainsdrug                        prescriptioncontainsdrug[]
+  transactiondispensesdrug                        transactiondispensesdrug[]
+}
+
+model druginteraction {
+  drug_id_1                            Int
+  drug_id_2                            Int
+  mixing_danger                        String? @db.Text
+  comments                             String? @db.Text
+  drug_druginteraction_drug_id_1Todrug drug    @relation("druginteraction_drug_id_1Todrug", fields: [drug_id_1], references: [drug_id], onDelete: Cascade, map: "fk_di_drug1")
+  drug_druginteraction_drug_id_2Todrug drug    @relation("druginteraction_drug_id_2Todrug", fields: [drug_id_2], references: [drug_id], onUpdate: Restrict, map: "fk_di_drug2")
+
+  @@id([drug_id_1, drug_id_2])
+  @@index([drug_id_1], map: "fk_di_drug1")
+  @@index([drug_id_2], map: "fk_di_drug2")
+}
+
+model order {
+  order_id          Int                 @id
+  date              DateTime            @db.Date
+  supplier_id       Int
+  supplier          supplier            @relation(fields: [supplier_id], references: [supplier_id], map: "fk_order_supplier")
+  ordercontainsdrug ordercontainsdrug[]
+
+  @@index([supplier_id], map: "idx_order_supplier")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ordercontainsdrug {
+  order_id Int
+  drug_id  Int
+  quantity Int
+  price    Decimal  @db.Decimal(7, 2)
+  lot_no   String   @db.VarChar(50)
+  exp_date DateTime @db.Date
+  drug     drug     @relation(fields: [drug_id], references: [drug_id], map: "fk_ocd_drug")
+  order    order    @relation(fields: [order_id], references: [order_id], onDelete: Cascade, map: "fk_ocd_order")
+
+  @@id([order_id, drug_id, lot_no])
+  @@index([drug_id], map: "idx_ocd_drug")
+  @@index([exp_date], map: "idx_ocd_exp")
+}
+
+model patient {
+  AMKA         String         @id @db.VarChar(15)
+  name         String         @db.VarChar(150)
+  dob          DateTime       @db.Date
+  email        String?        @unique(map: "uq_patient_email") @db.VarChar(50)
+  prescription prescription[]
+  transaction  transaction[]
+}
+
+model pharmacist {
+  pharm_id    Int           @id
+  name        String        @db.VarChar(150)
+  username    String        @unique(map: "uq_pharmacist_username") @db.VarChar(50)
+  password    String        @db.VarChar(50)
+  dob         DateTime      @db.Date
+  vat         String        @unique(map: "uq_pharmacist_vat") @db.VarChar(50)
+  email       String?       @unique(map: "uq_pharmacist_email") @db.VarChar(50)
+  transaction transaction[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model prescription {
+  pr_id                    Int                        @id
+  pr_date                  DateTime                   @db.Date
+  exp_date                 DateTime                   @db.Date
+  doctor_AMKA              String                     @db.VarChar(15)
+  patient_AMKA             String                     @db.VarChar(15)
+  doctor                   doctor                     @relation(fields: [doctor_AMKA], references: [AMKA], map: "fk_prescription_doctor")
+  patient                  patient                    @relation(fields: [patient_AMKA], references: [AMKA], map: "fk_prescription_patient")
+  prescriptioncontainsdrug prescriptioncontainsdrug[]
+
+  @@index([doctor_AMKA], map: "idx_presc_doctor")
+  @@index([patient_AMKA], map: "idx_presc_patient")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model prescriptioncontainsdrug {
+  pr_id            Int
+  drug_id          Int
+  quantity         Int
+  fulfillment_date DateTime     @db.Date
+  drug             drug         @relation(fields: [drug_id], references: [drug_id], map: "fk_pcd_drug")
+  prescription     prescription @relation(fields: [pr_id], references: [pr_id], onDelete: Cascade, map: "fk_pcd_prescription")
+
+  @@id([pr_id, drug_id])
+  @@index([drug_id], map: "idx_pcd_drug")
+}
+
+model supplier {
+  supplier_id Int     @id
+  name        String  @db.VarChar(150)
+  VAT         String  @unique(map: "uq_supplier_vat") @db.VarChar(50)
+  phone       String? @unique(map: "uq_supplier_phone") @db.Char(13)
+  email       String? @unique(map: "uq_supplier_email") @db.VarChar(50)
+  order       order[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model transaction {
+  trans_id                 Int                        @id
+  date                     DateTime                   @db.Date
+  amount                   Decimal                    @db.Decimal(7, 2)
+  method                   transaction_method
+  patient_AMKA             String?                    @db.VarChar(15)
+  pharm_id                 Int
+  patient                  patient?                   @relation(fields: [patient_AMKA], references: [AMKA], map: "fk_transaction_patient")
+  pharmacist               pharmacist                 @relation(fields: [pharm_id], references: [pharm_id], map: "fk_transaction_pharmacist")
+  transactiondispensesdrug transactiondispensesdrug[]
+
+  @@index([patient_AMKA], map: "idx_trans_patient")
+  @@index([pharm_id], map: "idx_trans_pharm")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model transactiondispensesdrug {
+  trans_id    Int
+  drug_id     Int
+  quantity    Int
+  drug        drug        @relation(fields: [drug_id], references: [drug_id], map: "fk_tdd_drug")
+  transaction transaction @relation(fields: [trans_id], references: [trans_id], onDelete: Cascade, map: "fk_tdd_transaction")
+
+  @@id([trans_id, drug_id])
+  @@index([drug_id], map: "idx_tdd_drug")
+}
+
+enum doctor_specialty {
+  General_Practice
+  Pediatrics
+  Cardiology
+  Dermatology
+  Endocrinology
+  Neurology
+  Psychiatry
+  Pulmonology
+  Gastroenterology
+  Orthopedics
+  Urology
+  Gynecology
+  Ophthalmology
+  Otolaryngology
+  Oncology
+}
+
+enum drug_type {
+  Analgesic
+  Antibiotic
+  Antihistamine
+  Antacid
+  Antidepressant
+  Antipsychotic
+  AntiInflammatory
+  Antidiabetic
+  Antihypertensive
+  Anticoagulant
+  Antiviral
+  Antifungal
+  Bronchodilator
+  Corticosteroid
+  Contraceptive
+  Vaccine
+  Vitamin
+  Sedative
+  Gastroprotective
+}
+
+enum transaction_method {
+  CASH
+  CARD
+}

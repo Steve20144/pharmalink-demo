@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 
+export const runtime = "nodejs";
+
 export async function GET() {
-  const ok = await prisma.$queryRaw`SELECT 1 as ok`;
-  return Response.json({ ok });
+  await prisma.$queryRaw`SELECT 1 as ok`;
+  return Response.json({ ok: true });
 }
